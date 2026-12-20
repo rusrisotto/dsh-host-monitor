@@ -1,0 +1,54 @@
+{
+  "name": "dsh-host-monitor",
+  "version": "1.0.0",
+  "description": "Host resource monitor for DSH: CPU, memory, disks and network (RU/EN)",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "host-monitor",
+    "system-monitor",
+    "monitoring"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rusrisotto/dsh-host-monitor.git"
+  },
+  "homepage": "https://github.com/rusrisotto/dsh-host-monitor#readme",
+  "bugs": {
+    "url": "https://github.com/rusrisotto/dsh-host-monitor/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "assets/icon-180.png",
+    "docs/*.png",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-runtime"
+      ]
+    }
+  }
+}

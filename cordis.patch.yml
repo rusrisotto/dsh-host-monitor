@@ -1,0 +1,10 @@
+- insert:
+    - id: host-monitor
+      name: dsh-host-monitor
+      config:
+        intervalMs: 2000
+        historyPoints: 300
+        diskTemperature: auto
+        smartctlViaSudo: false
+        smartctlIntervalMs: 30000
+        compactBar: true
