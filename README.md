@@ -21,7 +21,7 @@ Host resource monitor for the DeepSeek Harness Web UI: CPU, memory, disks and ne
 - **Sampling**: every 2 seconds; 300 history points (about 10 minutes) are kept in memory.
 - No external npm dependencies.
 
-![Compact bottom bar](docs/screenshot-compact.png)
+![Compact bottom bar](docs/screenshot-full.png)
 
 ## Requirements
 
