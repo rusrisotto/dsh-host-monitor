@@ -8,9 +8,9 @@ Host resource monitor for the DeepSeek Harness Web UI: CPU, memory, GPUs, disks 
 
 ## Features
 
-- **DSH-host monitor** page in the left sidebar:
+- **DSH-host monitor** page in the left sidebar (uses the full available width and adapts to the window size):
   - summary cards for CPU, RAM, GPU, disks and network with status, usage and sparkline;
-  - status explanations: warning/critical/unknown badges show the metric, current value and threshold (or the reason data is unavailable); parts with incomplete data are marked separately;
+  - status explanations: click a Warning / Critical / No data badge — or the page-level Status badge — to see the metric, current value and threshold, or why the data is unavailable; a section with incomplete data keeps its computed status and is marked `some data unavailable`;
   - processor: usage, frequency, load average, temperature (`Tctl` / `Tccd1`), per-core utilization;
   - memory: used, available, cache, free, swap and swap in/out;
   - GPU: per-card status, usage, VRAM used/total/free, temperature, power draw/limit, fan, clocks, PCIe generation/width, PCIe RX/TX throughput, memory-bus utilization, encoder/decoder/JPEG/OFA utilization and running compute processes (NVIDIA via `nvidia-smi`);
@@ -24,6 +24,14 @@ Host resource monitor for the DeepSeek Harness Web UI: CPU, memory, GPUs, disks 
 - No external npm dependencies.
 
 ![Compact bottom bar](docs/screenshot-full.png)
+
+## Statuses and reasons
+
+![Status details for the disks card](docs/screenshot-status.png)
+
+A badge shows one of four states: **OK**, **Warning**, **Critical** or **No data**. Click a section badge or the page-level **Status** badge to open the status details popover: it lists the metric, the current value and the threshold that was crossed, or explains why the data is missing — for example a disk in standby, an interface with unknown speed or state, or a permission error.
+
+Summary cards also show the main reason directly under the value and `N more` when there are additional reasons. If only part of a section is unavailable, the section keeps its OK/Warning/Critical status and displays `some data unavailable`; the details popover still lists the unavailable items.
 
 ## Requirements
 
@@ -144,11 +152,13 @@ MIT — see [LICENSE](LICENSE).
 
 Плагин мониторинга хоста для DeepSeek Harness. Показывает состояние CPU, RAM, видеокарт, дисков и сети: статус, загрузку, I/O, load average и температуру. Добавляет отдельную страницу в левое меню и компактную строку внизу окна.
 
+![Страница «Мониторинг хоста»](docs/screenshot-page-ru.png)
+
 ## Что отображается
 
-- **Страница «Мониторинг хоста»** (пункт «DSH-host monitor» в левом меню):
+- **Страница «Мониторинг хоста»** (пункт «DSH-host monitor» в левом меню; занимает всю доступную ширину и адаптируется к размеру окна):
   - сводные карточки CPU / RAM / GPU / Disks / Network со статусом, значением и спарклайном;
-  - пояснения к статусам: бейджи «Внимание», «Критично» и «Нет данных» показывают показатель, текущее значение и порог (или причину, по которой данных нет); неполные данные отмечаются отдельно;
+  - пояснения к статусам: нажмите на бейдж «Внимание», «Критично» или «Нет данных» — либо на общий бейдж «Состояние» — чтобы увидеть показатель, текущее значение и порог или причину отсутствия данных; раздел с неполными данными сохраняет свой статус и помечается «часть данных недоступна»;
   - процессор: загрузка, частота, load average, температура (`Tctl` / `Tccd1`), распределение по ядрам;
   - память: used / available / cache / free, swap, потоки swap in/out;
   - видеокарта: по каждой карте статус, загрузка, видеопамять (used/total/free), температура, потребление и лимит мощности, вентилятор, частоты, поколение/ширина PCIe, PCIe RX/TX, занятость шины памяти, загрузка кодера/декодера/JPEG/OFA и список вычислительных процессов (NVIDIA через `nvidia-smi`);
@@ -160,6 +170,16 @@ MIT — see [LICENSE](LICENSE).
 - **Только чтение**: плагин читает `/proc`, `/sys`, `/proc/net/dev`, `/etc/os-release` и другие системные файлы; `smartctl` для температуры HDD и `nvidia-smi -q` для метрик GPU вызываются только по необходимости. На диск ничего не пишется, данные никуда не отправляются.
 - **Периодичность**: опрос каждые 2 с, история 300 точек (~10 мин) хранится в памяти.
 - Внешних npm-зависимостей нет.
+
+![Компактная строка внизу](docs/screenshot-full-ru.png)
+
+## Статусы и причины
+
+![Подробности состояния для карточки дисков](docs/screenshot-status-ru.png)
+
+Бейдж показывает одно из четырёх состояний: **Норма**, **Внимание**, **Критично** или **Нет данных**. Нажмите на бейдж раздела или на общий бейдж **Состояние**, чтобы открыть окно «Подробности состояния»: в нём перечислены показатель, текущее значение и порог, который превышен, либо причина отсутствия данных — например диск в standby, неизвестная скорость или состояние интерфейса, ошибка доступа.
+
+В сводных карточках главная причина также показывается прямо под значением, а при наличии дополнительных причин — ссылка «ещё N». Если недоступна только часть раздела, он сохраняет вычисленный статус «Норма» / «Внимание» / «Критично» и помечается «часть данных недоступна»; в окне подробностей недоступные показатели всё равно перечислены.
 
 ## Требования
 
