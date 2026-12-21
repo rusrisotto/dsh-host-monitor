@@ -34,7 +34,6 @@
     "locale/*.json",
     "icon.svg",
     "assets/icon-180.png",
-    "docs/*.png",
     "screenshots.json",
     "README.md",
     "LICENSE"

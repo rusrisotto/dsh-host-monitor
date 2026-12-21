@@ -4,8 +4,6 @@ Host resource monitor for the DeepSeek Harness Web UI: CPU, memory, GPUs, disks 
 
 [Русская версия](#русская-версия)
 
-![DSH Host Monitor page](docs/screenshot-page.png)
-
 ## Features
 
 - **DSH-host monitor** page in the left sidebar (uses the full available width and adapts to the window size):
@@ -23,11 +21,7 @@ Host resource monitor for the DeepSeek Harness Web UI: CPU, memory, GPUs, disks 
 - **Sampling**: every 2 seconds; 300 history points (about 10 minutes) are kept in memory.
 - No external npm dependencies.
 
-![Compact bottom bar](docs/screenshot-full.png)
-
 ## Statuses and reasons
-
-![Status details for the disks card](docs/screenshot-status.png)
 
 A badge shows one of four states: **OK**, **Warning**, **Critical** or **No data**. Click a section badge or the page-level **Status** badge to open the status details popover: it lists the metric, the current value and the threshold that was crossed, or explains why the data is missing — for example a disk in standby, an interface with unknown speed or state, or a permission error.
 
@@ -152,8 +146,6 @@ MIT — see [LICENSE](LICENSE).
 
 Плагин мониторинга хоста для DeepSeek Harness. Показывает состояние CPU, RAM, видеокарт, дисков и сети: статус, загрузку, I/O, load average и температуру. Добавляет отдельную страницу в левое меню и компактную строку внизу окна.
 
-![Страница «Мониторинг хоста»](docs/screenshot-page-ru.png)
-
 ## Что отображается
 
 - **Страница «Мониторинг хоста»** (пункт «DSH-host monitor» в левом меню; занимает всю доступную ширину и адаптируется к размеру окна):
@@ -171,11 +163,7 @@ MIT — see [LICENSE](LICENSE).
 - **Периодичность**: опрос каждые 2 с, история 300 точек (~10 мин) хранится в памяти.
 - Внешних npm-зависимостей нет.
 
-![Компактная строка внизу](docs/screenshot-full-ru.png)
-
 ## Статусы и причины
-
-![Подробности состояния для карточки дисков](docs/screenshot-status-ru.png)
 
 Бейдж показывает одно из четырёх состояний: **Норма**, **Внимание**, **Критично** или **Нет данных**. Нажмите на бейдж раздела или на общий бейдж **Состояние**, чтобы открыть окно «Подробности состояния»: в нём перечислены показатель, текущее значение и порог, который превышен, либо причина отсутствия данных — например диск в standby, неизвестная скорость или состояние интерфейса, ошибка доступа.
 
