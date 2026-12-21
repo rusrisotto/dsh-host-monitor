@@ -10,6 +10,7 @@ Host resource monitor for the DeepSeek Harness Web UI: CPU, memory, GPUs, disks 
 
 - **DSH-host monitor** page in the left sidebar:
   - summary cards for CPU, RAM, GPU, disks and network with status, usage and sparkline;
+  - status explanations: warning/critical/unknown badges show the metric, current value and threshold (or the reason data is unavailable); parts with incomplete data are marked separately;
   - processor: usage, frequency, load average, temperature (`Tctl` / `Tccd1`), per-core utilization;
   - memory: used, available, cache, free, swap and swap in/out;
   - GPU: per-card status, usage, VRAM used/total/free, temperature, power draw/limit, fan, clocks, PCIe generation/width, PCIe RX/TX throughput, memory-bus utilization, encoder/decoder/JPEG/OFA utilization and running compute processes (NVIDIA via `nvidia-smi`);
@@ -147,6 +148,7 @@ MIT — see [LICENSE](LICENSE).
 
 - **Страница «Мониторинг хоста»** (пункт «DSH-host monitor» в левом меню):
   - сводные карточки CPU / RAM / GPU / Disks / Network со статусом, значением и спарклайном;
+  - пояснения к статусам: бейджи «Внимание», «Критично» и «Нет данных» показывают показатель, текущее значение и порог (или причину, по которой данных нет); неполные данные отмечаются отдельно;
   - процессор: загрузка, частота, load average, температура (`Tctl` / `Tccd1`), распределение по ядрам;
   - память: used / available / cache / free, swap, потоки swap in/out;
   - видеокарта: по каждой карте статус, загрузка, видеопамять (used/total/free), температура, потребление и лимит мощности, вентилятор, частоты, поколение/ширина PCIe, PCIe RX/TX, занятость шины памяти, загрузка кодера/декодера/JPEG/OFA и список вычислительных процессов (NVIDIA через `nvidia-smi`);

@@ -1,6 +1,6 @@
 {
   "name": "dsh-host-monitor",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Host resource monitor for DSH: CPU, memory, GPUs, disks and network (RU/EN)",
   "license": "MIT",
   "keywords": [

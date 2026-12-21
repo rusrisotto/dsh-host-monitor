@@ -94,6 +94,57 @@ function combineStatus(statuses, ignoreUnknown = true) {
   return sawUnknown ? 'unknown' : 'unknown'
 }
 
+const REASON_RANK = { unknown: 1, warn: 2, crit: 3 }
+
+function makeReason(severity, code, extra) {
+  return Object.assign({ severity, code }, extra || {})
+}
+
+function thresholdReason(value, pair, code, options) {
+  const opts = options || {}
+  const target = opts.target == null ? null : opts.target
+  const unit = opts.unit || null
+  const base = { target, unit }
+  if (value == null || !Number.isFinite(value)) {
+    if (opts.unknown === false) return null
+    const extra = Object.assign({}, base, { severity: 'unknown', value: null, limit: null })
+    if (opts.detail) extra.detail = opts.detail
+    if (opts.transient) extra.transient = true
+    return makeReason('unknown', code, extra)
+  }
+  if (!Array.isArray(pair) || pair.length < 2) return null
+  if (value >= pair[1]) {
+    return makeReason('crit', code, Object.assign({}, base, { value, limit: pair[1] }))
+  }
+  if (value >= pair[0]) {
+    return makeReason('warn', code, Object.assign({}, base, { value, limit: pair[0] }))
+  }
+  return null
+}
+
+function sortReasons(reasons) {
+  return (reasons || [])
+    .filter(Boolean)
+    .map((reason, index) => ({ reason, index }))
+    .sort((a, b) => {
+      const bySeverity = (REASON_RANK[b.reason.severity] || 0) - (REASON_RANK[a.reason.severity] || 0)
+      return bySeverity || a.index - b.index
+    })
+    .map((entry) => entry.reason)
+}
+
+function flattenReasons(groups) {
+  const out = []
+  for (const group of groups || []) {
+    if (Array.isArray(group)) out.push(...group)
+  }
+  return sortReasons(out)
+}
+
+function hasIncompleteData(reasons) {
+  return (reasons || []).some((reason) => reason.severity === 'unknown' && !reason.transient)
+}
+
 function pairThreshold(value, fallback) {
   if (!Array.isArray(value) || value.length < 2) return fallback
   const a = Number(value[0])
@@ -1276,6 +1327,10 @@ class HostMonitor {
       statusFrom(cpuUsageRaw, th.cpuUsage),
       cpuTempStatus,
     ])
+    const cpuReasons = sortReasons([
+      thresholdReason(cpuUsageRaw, th.cpuUsage, 'cpu.usage', { unit: 'pct' }),
+      thresholdReason(cpuTempC, th.cpuTemp, 'cpu.temp', { unit: 'c' }),
+    ])
     const cpu = {
       usagePct: round(cpuUsageRaw, 1),
       ...cpuBreakdown,
@@ -1288,6 +1343,8 @@ class HostMonitor {
       sensors: cpuSensors,
       psi: raw.psi?.cpu || null,
       status: cpuStatus,
+      reasons: cpuReasons,
+      incomplete: hasIncompleteData(cpuReasons),
     }
 
     // Memory and swap
@@ -1313,6 +1370,12 @@ class HostMonitor {
       0,
       (mi.Cached ?? 0) + (mi.SReclaimable ?? 0) - (mi.Shmem ?? 0),
     )
+    const memoryReasons = sortReasons([
+      thresholdReason(memUsageRaw, th.memoryUsage, 'mem.usage', { unit: 'pct' }),
+      swapTotal > 0
+        ? thresholdReason(swapUsageRaw, th.swapUsage, 'mem.swap', { unit: 'pct' })
+        : null,
+    ])
     const memory = {
       totalBytes: memTotal,
       usedBytes: memUsed,
@@ -1332,6 +1395,8 @@ class HostMonitor {
         statusFrom(memUsageRaw, th.memoryUsage),
         swapTotal > 0 ? statusFrom(swapUsageRaw, th.swapUsage) : null,
       ]),
+      reasons: memoryReasons,
+      incomplete: hasIncompleteData(memoryReasons),
     }
 
     // Disks: usage, temperature, I/O
@@ -1355,6 +1420,10 @@ class HostMonitor {
         .filter((v) => v != null && Number.isFinite(v))
       const usagePct = usageValues.length ? Math.max(...usageValues) : null
       const usageStatus = statusFrom(usagePct, th.diskUsage)
+      const usageMount =
+        usagePct == null
+          ? null
+          : mounts.find((m) => m.usagePct != null && m.usagePct === usagePct) || null
       const io = computeDiskIo(
         raw.diskstats.get(disk.name),
         prev.diskstats?.get(disk.name),
@@ -1412,7 +1481,51 @@ class HostMonitor {
           sensors: hwList,
         }
       }
-      const status = combineStatus([usageStatus, temp.status, ioStatus])
+      const healthFailed = cache?.health === 'failed'
+      const status = combineStatus([
+        usageStatus,
+        temp.status,
+        ioStatus,
+        healthFailed ? 'crit' : null,
+      ])
+      const diskReasons = sortReasons([
+        thresholdReason(usagePct, th.diskUsage, 'disk.usage', {
+          target: usageMount ? usageMount.mountPoint : disk.name,
+          unit: 'pct',
+          unknown: mounts.length > 0,
+        }),
+        this.cfg.diskTemperature === 'off'
+          ? null
+          : thresholdReason(temp.valueC, th.diskTemp, 'disk.temp', {
+              target: disk.name,
+              unit: 'c',
+              detail: temp.pending ? 'checking' : temp.error || 'no-data',
+              transient: temp.pending && temp.valueC == null,
+            }),
+        io
+          ? thresholdReason(io.awaitMs, th.diskAwaitMs, 'disk.await', {
+              target: disk.name,
+              unit: 'ms',
+              unknown: false,
+            })
+          : null,
+        io
+          ? thresholdReason(io.utilPct, th.diskUtil, 'disk.util', {
+              target: disk.name,
+              unit: 'pct',
+              unknown: false,
+            })
+          : null,
+        !io
+          ? makeReason('unknown', 'disk.io', { target: disk.name })
+          : io.awaitMs == null && io.utilPct == null
+            ? makeReason('unknown', 'disk.io', { target: disk.name, transient: true })
+            : null,
+        healthFailed ? makeReason('crit', 'disk.health', { target: disk.name }) : null,
+      ])
+      if (status === 'unknown' && diskReasons.length === 0) {
+        diskReasons.push(makeReason('unknown', 'disk.data', { target: disk.name }))
+      }
       return {
         name: disk.name,
         type: disk.type,
@@ -1427,6 +1540,8 @@ class HostMonitor {
         temperatureC: temp.valueC,
         temperature: temp,
         status,
+        reasons: diskReasons,
+        incomplete: hasIncompleteData(diskReasons),
       }
     })
 
@@ -1470,13 +1585,13 @@ class HostMonitor {
         utilPct = round(clamp((peak * 8 * 100) / (speedMbps * 1e6), 0, 100), 1)
       }
       let baseStatus = 'ok'
-      if (
+      const isDown =
         info.state === 'down' ||
         info.state === 'lowerlayerdown' ||
         info.state === 'dormant' ||
         info.state === 'notpresent' ||
         info.carrier === 0
-      ) {
+      if (isDown) {
         baseStatus = 'warn'
       }
       const status = combineStatus([
@@ -1484,6 +1599,30 @@ class HostMonitor {
         statusFrom(utilPct, th.netUtil),
         errorRate != null && errorRate > 0 ? 'warn' : null,
       ])
+      const ifaceReasons = sortReasons([
+        isDown ? makeReason('warn', 'net.down', { target: name }) : null,
+        !isDown && (info.state === 'unknown' || info.state == null)
+          ? makeReason('unknown', 'net.state', { target: name })
+          : null,
+        thresholdReason(utilPct, th.netUtil, 'net.util', {
+          target: name,
+          unit: 'pct',
+          unknown: false,
+        }),
+        !isDown && utilPct == null
+          ? makeReason('unknown', 'net.util', {
+              target: name,
+              detail: speedMbps ? 'no-rates' : 'no-speed',
+              transient: Boolean(speedMbps && !old),
+            })
+          : null,
+        errorRate != null && errorRate > 0
+          ? makeReason('warn', 'net.errors', { target: name, value: errorRate, unit: 'perSec' })
+          : null,
+      ])
+      if (status === 'unknown' && ifaceReasons.length === 0) {
+        ifaceReasons.push(makeReason('unknown', 'net.state', { target: name }))
+      }
       return {
         name,
         state: info.state,
@@ -1505,6 +1644,8 @@ class HostMonitor {
         errorRate,
         utilPct,
         status,
+        reasons: ifaceReasons,
+        incomplete: hasIncompleteData(ifaceReasons),
       }
     })
     const netTotals = {
@@ -1515,6 +1656,9 @@ class HostMonitor {
         ? interfaces.reduce((sum, i) => sum + (i.txBps || 0), 0)
         : null,
     }
+    const networkReasons = interfaces.length
+      ? flattenReasons(interfaces.map((i) => i.reasons))
+      : [makeReason('unknown', 'net.empty', {})]
     const network = {
       interfaces,
       totals: netTotals,
@@ -1522,12 +1666,17 @@ class HostMonitor {
       status: interfaces.length
         ? combineStatus(interfaces.map((i) => i.status))
         : 'unknown',
+      reasons: networkReasons,
+      incomplete: interfaces.length
+        ? interfaces.some((i) => i.incomplete)
+        : true,
     }
 
     // GPUs reported by nvidia-smi (asynchronously sampled and cached)
     let gpus = []
     if (this.cfg.gpuEnabled && this.gpuData && Array.isArray(this.gpuData.gpus)) {
       gpus = this.gpuData.gpus.map((gpuInfo) => {
+        const target = 'GPU ' + (gpuInfo.index != null ? gpuInfo.index : 0)
         const usageStatus = statusFrom(gpuInfo.usage?.gpuPct, th.gpuUsage)
         const memoryStatus = statusFrom(gpuInfo.memory?.usagePct, th.gpuMemoryUsage)
         const tempStatus = statusFrom(gpuInfo.temperatureC, th.gpuTemp)
@@ -1537,6 +1686,23 @@ class HostMonitor {
           !/^(none|n\/a|no action required|no action needed)$/i.test(recoveryAction)
             ? 'warn'
             : null
+        const gpuReasons = sortReasons([
+          thresholdReason(gpuInfo.usage?.gpuPct, th.gpuUsage, 'gpu.usage', {
+            target,
+            unit: 'pct',
+          }),
+          thresholdReason(gpuInfo.memory?.usagePct, th.gpuMemoryUsage, 'gpu.memory', {
+            target,
+            unit: 'pct',
+          }),
+          thresholdReason(gpuInfo.temperatureC, th.gpuTemp, 'gpu.temp', {
+            target,
+            unit: 'c',
+          }),
+          recoveryStatus
+            ? makeReason('warn', 'gpu.recovery', { target, detail: recoveryAction })
+            : null,
+        ])
         return {
           ...gpuInfo,
           usageStatus,
@@ -1544,6 +1710,8 @@ class HostMonitor {
           tempStatus,
           status: combineStatus([usageStatus, memoryStatus, tempStatus, recoveryStatus]),
           updatedAt: this.gpuData.at,
+          reasons: gpuReasons,
+          incomplete: hasIncompleteData(gpuReasons),
         }
       })
     }
@@ -1580,6 +1748,14 @@ class HostMonitor {
       const values = items.map(getter).filter((v) => v != null && Number.isFinite(v))
       return values.length ? values.reduce((a, b) => a + b, 0) : null
     }
+    const gpuPending = Boolean(this.gpuPending && !gpus.length)
+    const gpuReasons = !this.cfg.gpuEnabled
+      ? []
+      : gpus.length
+        ? flattenReasons(gpus.map((item) => item.reasons))
+        : gpuPending
+          ? [makeReason('unknown', 'gpu.pending', { transient: true })]
+          : [makeReason('unknown', 'gpu.error', { detail: this.gpuError || 'no-gpu' })]
     const gpu = {
       enabled: this.cfg.gpuEnabled,
       available: gpus.length > 0,
@@ -1587,7 +1763,7 @@ class HostMonitor {
       vendor: gpus.length ? 'nvidia' : null,
       updatedAt: this.gpuData?.at ?? null,
       error: this.gpuError || null,
-      pending: Boolean(this.gpuPending && !gpus.length),
+      pending: gpuPending,
       driverVersion: this.gpuData?.driverVersion || null,
       name: gpus.length === 1 ? gpus[0].name : gpus.length > 1 ? `${gpus.length} × ${gpus[0].name}` : null,
       usagePct: maxOf(gpus, (g) => g.usage?.gpuPct),
@@ -1620,6 +1796,8 @@ class HostMonitor {
       fanPct: maxOf(gpus, (g) => g.fanPct),
       pstate: gpus.length ? gpus[0].pstate : null,
       status: gpus.length ? combineStatus(gpus.map((g) => g.status)) : 'unknown',
+      reasons: gpuReasons,
+      incomplete: hasIncompleteData(gpuReasons),
     }
 
     // History point
@@ -1657,8 +1835,23 @@ class HostMonitor {
       memory.status,
       ...disks.map((d) => d.status),
       network.status,
+      this.cfg.gpuEnabled ? gpu.status : null,
       ...gpus.map((g) => g.status),
     ])
+    const overallReasons = flattenReasons([
+      cpu.reasons,
+      memory.reasons,
+      ...disks.map((d) => d.reasons),
+      network.reasons,
+      this.cfg.gpuEnabled ? gpu.reasons : null,
+    ])
+    const overallIncomplete = Boolean(
+      cpu.incomplete ||
+        memory.incomplete ||
+        disks.some((d) => d.incomplete) ||
+        network.incomplete ||
+        (this.cfg.gpuEnabled && gpu.incomplete),
+    )
 
     return {
       ready: true,
@@ -1679,6 +1872,8 @@ class HostMonitor {
       gpu,
       otherTemps,
       overallStatus,
+      overallReasons,
+      incomplete: overallIncomplete,
       thresholds: th,
     }
   }

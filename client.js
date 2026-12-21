@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useEffect } = React
+    const { useState, useEffect, useRef } = React
 
     const SNAPSHOT_URL = '/host-monitor/api/snapshot'
     const HISTORY_URL = '/host-monitor/api/history'
@@ -34,6 +34,38 @@ window.__ModuleLoader__.load({
         'status.crit': 'Критично',
         'status.unknown': 'Нет данных',
         overall: 'Состояние',
+        'status.partial': 'часть данных недоступна',
+        'status.okHint': 'Все известные показатели в пределах порогов.',
+        'reasons.title': 'Подробности состояния',
+        'reasons.open': 'Показать причины',
+        'reasons.more': 'ещё {n}',
+        'reasons.noRates': 'нет интервала для расчёта',
+        'reason.threshold.warn': '{metric} — {value}, выше порога {limit}',
+        'reason.threshold.crit': '{metric} — {value}, выше критического порога {limit}',
+        'reason.noData': '{metric} — нет данных',
+        'reason.noDataDetail': '{metric} — нет данных: {detail}',
+        'reason.metric.cpu.usage': 'Загрузка CPU',
+        'reason.metric.cpu.temp': 'Температура CPU',
+        'reason.metric.mem.usage': 'Использование памяти',
+        'reason.metric.mem.swap': 'Использование swap',
+        'reason.metric.disk.usage': 'Заполнение',
+        'reason.metric.disk.temp': 'Температура',
+        'reason.metric.disk.await': 'Задержка ввода-вывода',
+        'reason.metric.disk.util': 'Активность диска',
+        'reason.metric.net.util': 'Загрузка канала',
+        'reason.metric.gpu.usage': 'Загрузка',
+        'reason.metric.gpu.memory': 'Видеопамять',
+        'reason.metric.gpu.temp': 'Температура',
+        'reason.disk.health': 'SMART {target} — сбой',
+        'reason.disk.io': 'Ввод-вывод {target} — нет данных',
+        'reason.disk.data': 'Диск {target} — нет данных',
+        'reason.net.down': 'Интерфейс {target} не активен',
+        'reason.net.state': 'Состояние интерфейса {target} неизвестно',
+        'reason.net.empty': 'Сетевые интерфейсы не найдены',
+        'reason.net.errors': 'Ошибки/дропы {target} — {value}',
+        'reason.gpu.pending': 'Проверка GPU…',
+        'reason.gpu.recovery': '{target}: рекомендуется восстановление — {detail}',
+        'reason.gpu.data': 'Данные GPU недоступны',
         'cpu.title': 'Процессор',
         'cpu.usage': 'Загрузка',
         'cpu.temp': 'Температура',
@@ -206,6 +238,38 @@ window.__ModuleLoader__.load({
         'status.crit': 'Critical',
         'status.unknown': 'No data',
         overall: 'Status',
+        'status.partial': 'some data unavailable',
+        'status.okHint': 'All known metrics are within thresholds.',
+        'reasons.title': 'Status details',
+        'reasons.open': 'Show reasons',
+        'reasons.more': '{n} more',
+        'reasons.noRates': 'no interval to calculate',
+        'reason.threshold.warn': '{metric}: {value}, above warning threshold {limit}',
+        'reason.threshold.crit': '{metric}: {value}, above critical threshold {limit}',
+        'reason.noData': '{metric}: no data',
+        'reason.noDataDetail': '{metric}: no data ({detail})',
+        'reason.metric.cpu.usage': 'CPU usage',
+        'reason.metric.cpu.temp': 'CPU temperature',
+        'reason.metric.mem.usage': 'Memory usage',
+        'reason.metric.mem.swap': 'Swap usage',
+        'reason.metric.disk.usage': 'Usage',
+        'reason.metric.disk.temp': 'Temperature',
+        'reason.metric.disk.await': 'I/O latency',
+        'reason.metric.disk.util': 'Disk activity',
+        'reason.metric.net.util': 'Link utilization',
+        'reason.metric.gpu.usage': 'Usage',
+        'reason.metric.gpu.memory': 'VRAM',
+        'reason.metric.gpu.temp': 'Temperature',
+        'reason.disk.health': 'SMART {target}: failure',
+        'reason.disk.io': 'I/O {target}: no data',
+        'reason.disk.data': 'Disk {target}: no data',
+        'reason.net.down': 'Interface {target} is down',
+        'reason.net.state': 'Interface {target} state is unknown',
+        'reason.net.empty': 'No network interfaces found',
+        'reason.net.errors': 'Errors/drops {target}: {value}',
+        'reason.gpu.pending': 'Checking GPU…',
+        'reason.gpu.recovery': '{target}: recovery action recommended — {detail}',
+        'reason.gpu.data': 'GPU data unavailable',
         'cpu.title': 'Processor',
         'cpu.usage': 'Usage',
         'cpu.temp': 'Temperature',
@@ -783,13 +847,232 @@ window.__ModuleLoader__.load({
     }
 
     // ---- UI primitives ----
-    function StatusPill({ status, t, label }) {
-      const s = status || 'unknown'
+    const REASON_ORDER = { unknown: 1, warn: 2, crit: 3 }
+
+    function sortReasonList(reasons) {
+      return (Array.isArray(reasons) ? reasons : [])
+        .filter(Boolean)
+        .map((reason, index) => ({ reason, index }))
+        .sort((a, b) => {
+          const bySeverity = (REASON_ORDER[b.reason.severity] || 0) - (REASON_ORDER[a.reason.severity] || 0)
+          return bySeverity || a.index - b.index
+        })
+        .map((entry) => entry.reason)
+    }
+
+    function combineReasonLists(lists) {
+      const merged = []
+      for (const list of lists || []) {
+        if (Array.isArray(list)) merged.push(...list)
+      }
+      return sortReasonList(merged)
+    }
+
+    function fmtReasonValue(lang, value, unit) {
+      if (value == null || !Number.isFinite(value)) return '—'
+      if (unit === 'pct') return fmtPct(lang, value, 1)
+      if (unit === 'c') return fmtTemp(lang, value)
+      if (unit === 'ms') return fmtMs(lang, value)
+      if (unit === 'perSec') return fmtNumber(lang, value, 2) + translate(lang, 'unit.perSec')
+      return fmtNumber(lang, value, 2)
+    }
+
+    function reasonDetailText(reason, t, lang) {
+      const code = reason.code || ''
+      if (code === 'disk.temp') {
+        if (reason.detail === 'checking') return t('disks.temp.checking')
+        const key = 'disks.temp.error.' + (reason.detail || 'no-data')
+        const text = t(key)
+        return text === key ? t('disks.temp.error.no-data') : text
+      }
+      if (code === 'net.util') {
+        if (reason.detail === 'no-speed') return t('net.noSpeed')
+        if (reason.detail === 'no-rates') return t('reasons.noRates')
+        return reason.detail || t('noData')
+      }
+      if (code === 'gpu.error') {
+        const key = 'gpu.error.' + (reason.detail || 'failed')
+        const text = t(key)
+        return text === key ? t('gpu.error.failed') : text
+      }
+      return reason.detail || t('noData')
+    }
+
+    function formatReason(reason, t, lang) {
+      if (!reason) return ''
+      const code = reason.code || ''
+      if (code === 'gpu.error') return reasonDetailText(reason, t, lang)
+      if (code === 'net.errors') {
+        return t('reason.net.errors', {
+          target: reason.target || '',
+          value: fmtReasonValue(lang, reason.value, reason.unit || 'perSec'),
+        })
+      }
+      if (code === 'gpu.pending' || code === 'net.empty' || code === 'gpu.data') {
+        return t('reason.' + code)
+      }
+      if (code === 'disk.health' || code === 'net.down' || code === 'net.state') {
+        return t('reason.' + code, { target: reason.target || '' })
+      }
+      if (code === 'disk.io' || code === 'disk.data') {
+        return t('reason.' + code, { target: reason.target || '' })
+      }
+      if (code === 'gpu.recovery') {
+        return t('reason.gpu.recovery', {
+          target: reason.target || '',
+          detail: reason.detail || '',
+        })
+      }
+      const metricKey = 'reason.metric.' + code
+      const metricText = t(metricKey)
+      if (metricText === metricKey) return code || t('noData')
+      const metric = metricText + (reason.target ? ' ' + reason.target : '')
+      if (reason.severity === 'unknown') {
+        const detail = reasonDetailText(reason, t, lang)
+        return detail
+          ? t('reason.noDataDetail', { metric, detail })
+          : t('reason.noData', { metric })
+      }
+      if (reason.value != null && reason.limit != null) {
+        const key = reason.severity === 'crit' ? 'reason.threshold.crit' : 'reason.threshold.warn'
+        return t(key, {
+          metric,
+          value: fmtReasonValue(lang, reason.value, reason.unit),
+          limit: fmtReasonValue(lang, reason.limit, reason.unit),
+        })
+      }
+      return t('reason.noData', { metric })
+    }
+
+    function ReasonPanel({ reasons, t, lang }) {
       return h(
-        'span',
-        { className: 'hm-pill hm-pill-' + s },
-        h('span', { className: 'hm-dot hm-dot-' + s, 'aria-hidden': true }),
-        label || t('status.' + s),
+        'div',
+        { className: 'hm-reason-panel', role: 'dialog', 'aria-label': t('reasons.title') },
+        h('div', { className: 'hm-reason-title' }, t('reasons.title')),
+        h(
+          'ul',
+          { className: 'hm-reason-list' },
+          reasons.map((reason, index) =>
+            h(
+              'li',
+              { className: 'hm-reason-item', key: index },
+              h('span', {
+                className: 'hm-dot hm-dot-' + (reason.severity || 'unknown'),
+                'aria-hidden': true,
+              }),
+              h('span', { className: 'hm-reason-item-text' }, formatReason(reason, t, lang)),
+            ),
+          ),
+        ),
+      )
+    }
+
+    function StatusControl({
+      status,
+      reasons,
+      incomplete,
+      t,
+      lang,
+      label,
+      showLine,
+      className,
+    }) {
+      const s = status || 'unknown'
+      const list = sortReasonList(reasons)
+      const hasReasons = list.length > 0
+      const partial = s === 'ok' && incomplete === true
+      const clickable = hasReasons && (s !== 'ok' || partial)
+      const [open, setOpen] = useState(false)
+      const rootRef = useRef(null)
+
+      useEffect(() => {
+        if (!open || typeof document === 'undefined') return undefined
+        const onPointerDown = (event) => {
+          if (rootRef.current && !rootRef.current.contains(event.target)) setOpen(false)
+        }
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') setOpen(false)
+        }
+        document.addEventListener('mousedown', onPointerDown)
+        document.addEventListener('keydown', onKeyDown)
+        return () => {
+          document.removeEventListener('mousedown', onPointerDown)
+          document.removeEventListener('keydown', onKeyDown)
+        }
+      }, [open])
+
+      const tooltip = hasReasons
+        ? list.map((reason) => formatReason(reason, t, lang)).join('\n')
+        : s === 'ok'
+          ? t('status.okHint')
+          : ''
+      const labelText = label || t('status.' + s)
+      const dot = h('span', { className: 'hm-dot hm-dot-' + s, 'aria-hidden': true })
+      const pill = clickable
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'hm-pill hm-pill-button hm-pill-' + s,
+              onClick: () => setOpen((value) => !value),
+              'aria-expanded': open,
+              'aria-haspopup': 'dialog',
+              title: tooltip || t('reasons.open'),
+            },
+            dot,
+            labelText,
+            h('span', { className: 'hm-pill-caret', 'aria-hidden': true }, '▾'),
+          )
+        : h(
+            'span',
+            { className: 'hm-pill hm-pill-' + s, title: tooltip || undefined },
+            dot,
+            labelText,
+          )
+
+      let line = null
+      if (showLine !== false) {
+        if (s !== 'ok' && hasReasons) {
+          const primary = formatReason(list[0], t, lang)
+          const more = list.length - 1
+          line = h(
+            'button',
+            {
+              type: 'button',
+              className: 'hm-reason-line hm-reason-line-' + s,
+              onClick: () => setOpen((value) => !value),
+              'aria-expanded': open,
+              'aria-haspopup': 'dialog',
+              title: tooltip,
+            },
+            h('span', { className: 'hm-reason-text' }, primary),
+            more > 0 ? ' ' : null,
+            more > 0
+              ? h('span', { className: 'hm-reason-more' }, t('reasons.more', { n: more }))
+              : null,
+          )
+        } else if (partial) {
+          line = h(
+            'button',
+            {
+              type: 'button',
+              className: 'hm-partial',
+              onClick: () => setOpen((value) => !value),
+              'aria-expanded': open,
+              'aria-haspopup': 'dialog',
+              title: tooltip,
+            },
+            t('status.partial'),
+          )
+        }
+      }
+
+      return h(
+        'div',
+        { className: 'hm-status' + (className ? ' ' + className : ''), ref: rootRef },
+        h('div', { className: 'hm-status-head' }, pill),
+        line,
+        open ? h(ReasonPanel, { reasons: list, t, lang }) : null,
       )
     }
 
@@ -833,7 +1116,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function SummaryCard({ title, value, sub, status, t, children }) {
+    function SummaryCard({ title, value, sub, status, t, lang, reasons, incomplete, children }) {
       return h(
         'div',
         { className: 'hm-summary' },
@@ -841,7 +1124,7 @@ window.__ModuleLoader__.load({
           'div',
           { className: 'hm-summary-head' },
           h('span', { className: 'hm-summary-title' }, title),
-          h(StatusPill, { status, t }),
+          h(StatusControl, { status, t, lang, reasons, incomplete, showLine: true }),
         ),
         h('div', { className: 'hm-summary-value', title: value }, value),
         children ? h('div', { className: 'hm-summary-spark' }, children) : null,
@@ -849,7 +1132,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function SectionCard({ title, status, t, meta, children, className }) {
+    function SectionCard({ title, status, t, lang, reasons, incomplete, meta, children, className }) {
       return h(
         'section',
         { className: 'hm-card ' + (className || '') },
@@ -862,7 +1145,9 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'hm-card-title' }, title),
             meta || null,
           ),
-          status ? h(StatusPill, { status, t }) : null,
+          status
+            ? h(StatusControl, { status, t, lang, reasons, incomplete, showLine: true })
+            : null,
         ),
         children,
       )
@@ -1037,7 +1322,14 @@ window.__ModuleLoader__.load({
       const coreCount = cpu.coreCount || (cpu.cores && cpu.cores.length) || 0
       return h(
         SectionCard,
-        { title: t('cpu.title'), status: cpu.status, t },
+        {
+          title: t('cpu.title'),
+          status: cpu.status,
+          t,
+          lang,
+          reasons: cpu.reasons,
+          incomplete: cpu.incomplete,
+        },
         h(
           'div',
           { className: 'hm-big-row' },
@@ -1122,7 +1414,14 @@ window.__ModuleLoader__.load({
       const swapStatus = localStatus(swapPct, th.swapUsage)
       return h(
         SectionCard,
-        { title: t('mem.title'), status: memory.status, t },
+        {
+          title: t('mem.title'),
+          status: memory.status,
+          t,
+          lang,
+          reasons: memory.reasons,
+          incomplete: memory.incomplete,
+        },
         h(
           'div',
           { className: 'hm-big-row' },
@@ -1189,12 +1488,17 @@ window.__ModuleLoader__.load({
     function DisksSection({ disks, t, lang, thresholds }) {
       const th = thresholds || {}
       const status = worstStatus(disks.map((d) => d.status))
+      const reasons = combineReasonLists(disks.map((d) => d.reasons))
+      const incomplete = disks.some((d) => d.incomplete === true)
       return h(
         SectionCard,
         {
           title: t('disks.title'),
           status,
           t,
+          lang,
+          reasons,
+          incomplete,
           meta: h('span', { className: 'hm-card-meta' }, t('disks.count', { n: disks.length })),
         },
         disks.length === 0
@@ -1223,7 +1527,13 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'hm-mono' }, disk.name),
                       h('span', { className: 'hm-badge' }, t('disks.type.' + disk.type)),
                     ),
-                    h(StatusPill, { status: disk.status, t }),
+                    h(StatusControl, {
+                      status: disk.status,
+                      t,
+                      lang,
+                      reasons: disk.reasons,
+                      incomplete: disk.incomplete,
+                    }),
                   ),
                   h('div', { className: 'hm-disk-model', title: disk.model || '' }, modelLine || t('noData')),
                   disk.health === 'failed'
@@ -1342,6 +1652,9 @@ window.__ModuleLoader__.load({
           title: t('net.title'),
           status: network.status,
           t,
+          lang,
+          reasons: network.reasons,
+          incomplete: network.incomplete,
           meta: h('span', { className: 'hm-card-meta' }, t('net.count', { n: interfaces.length })),
         },
         interfaces.length === 0
@@ -1366,7 +1679,13 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'hm-mono' }, iface.name),
                       h('span', { className: 'hm-badge' }, stateLabel(iface.state)),
                     ),
-                    h(StatusPill, { status: iface.status, t }),
+                    h(StatusControl, {
+                      status: iface.status,
+                      t,
+                      lang,
+                      reasons: iface.reasons,
+                      incomplete: iface.incomplete,
+                    }),
                   ),
                   h(
                     'div',
@@ -1511,7 +1830,13 @@ window.__ModuleLoader__.load({
               ),
               h('span', { className: 'hm-badge' }, 'NVIDIA'),
             ),
-            h(StatusPill, { status: info.status, t }),
+            h(StatusControl, {
+              status: info.status,
+              t,
+              lang,
+              reasons: info.reasons,
+              incomplete: info.incomplete,
+            }),
           ),
           h(
             'div',
@@ -1683,7 +2008,15 @@ window.__ModuleLoader__.load({
       }
       return h(
         SectionCard,
-        { title: t('gpu.title'), status: gpu.status, t, meta },
+        {
+          title: t('gpu.title'),
+          status: gpu.status,
+          t,
+          lang,
+          reasons: gpu.reasons,
+          incomplete: gpu.incomplete,
+          meta,
+        },
         gpu.error && list.length
           ? h('div', { className: 'hm-temp-note hm-value-warn' }, gpuErrorText(gpu, t))
           : null,
@@ -1828,6 +2161,9 @@ window.__ModuleLoader__.load({
       const diskRead = disks.reduce((sum, d) => sum + ((d.io && d.io.readBps) || 0), 0)
       const diskWrite = disks.reduce((sum, d) => sum + ((d.io && d.io.writeBps) || 0), 0)
       const disksStatus = worstStatus(disks.map((d) => d.status))
+      const diskReasons = combineReasonLists(disks.map((d) => d.reasons)).filter(
+        (reason) => reason && reason.severity !== 'unknown',
+      )
       const netRx = network.totals ? network.totals.rxBps : null
       const netTx = network.totals ? network.totals.txBps : null
       const netCombined = netRx != null || netTx != null ? (netRx || 0) + (netTx || 0) : null
@@ -1844,6 +2180,9 @@ window.__ModuleLoader__.load({
             value: fmtPct(lang, cpu.usagePct, 1),
             status: cpu.status,
             t,
+            lang,
+            reasons: cpu.reasons,
+            incomplete: cpu.incomplete,
             sub: t('cpu.temp') + ': ' + fmtTemp(lang, cpu.temperatureC) + ' · ' + t('cpu.load') + ': ' + cpuLoad1,
           },
           h(Sparkline, { values: points.map((p) => p.cpu), tone: 'brand', max: 100, min: 0, t }),
@@ -1855,6 +2194,9 @@ window.__ModuleLoader__.load({
             value: fmtPct(lang, memory.usagePct, 1),
             status: memory.status,
             t,
+            lang,
+            reasons: memory.reasons,
+            incomplete: memory.incomplete,
             sub:
               fmtBytes(lang, memory.usedBytes) +
               ' / ' +
@@ -1874,6 +2216,9 @@ window.__ModuleLoader__.load({
                 value: gpuAvailable ? fmtPct(lang, gpu.usagePct, 1) : '—',
                 status: gpuAvailable ? gpu.status : 'unknown',
                 t,
+                lang,
+                reasons: gpu.reasons,
+                incomplete: gpu.incomplete,
                 sub: gpuAvailable
                   ? t('gpu.memory') +
                     ': ' +
@@ -1902,6 +2247,9 @@ window.__ModuleLoader__.load({
             value: diskUsageMax != null ? fmtPct(lang, diskUsageMax, 1) : '—',
             status: disksStatus,
             t,
+            lang,
+            reasons: diskReasons,
+            incomplete: false,
             sub:
               t('disks.temp') +
               ': ' +
@@ -1920,6 +2268,9 @@ window.__ModuleLoader__.load({
             value: netCombined != null ? fmtRate(lang, netCombined) : '—',
             status: network.status,
             t,
+            lang,
+            reasons: network.reasons,
+            incomplete: network.incomplete,
             sub: 'RX ' + fmtRate(lang, netRx) + ' · TX ' + fmtRate(lang, netTx),
           },
           h(Sparkline, { values: points.map(netTotal), tone: 'success', t }),
@@ -1977,7 +2328,14 @@ window.__ModuleLoader__.load({
                 'span',
                 { className: 'hm-overall' },
                 h('span', { className: 'hm-overall-label' }, t('overall')),
-                h(StatusPill, { status: snap.overallStatus, t }),
+                h(StatusControl, {
+                  status: snap.overallStatus,
+                  t,
+                  lang,
+                  reasons: snap.overallReasons,
+                  incomplete: snap.incomplete,
+                  showLine: false,
+                }),
               )
             : null,
           h(
@@ -2160,6 +2518,23 @@ window.__ModuleLoader__.load({
         ]
       }
       const dotStatus = ready ? snap.overallStatus : um.error ? 'warn' : 'unknown'
+      let barTitle = t('bar.open')
+      if (ready) {
+        const list = sortReasonList(snap.overallReasons)
+        const statusLabel = t('status.' + (snap.overallStatus || 'unknown'))
+        if (list.length) {
+          const more = list.length - 1
+          barTitle =
+            t('bar.open') +
+            '\n' +
+            statusLabel +
+            ': ' +
+            formatReason(list[0], t, lang) +
+            (more > 0 ? ' ' + t('reasons.more', { n: more }) : '')
+        } else if (snap.incomplete) {
+          barTitle = t('bar.open') + '\n' + statusLabel + ': ' + t('status.partial')
+        }
+      }
       return h(
         'button',
         {
@@ -2167,7 +2542,7 @@ window.__ModuleLoader__.load({
           className: 'hm-bar',
           onClick: open,
           'aria-label': t('bar.open'),
-          title: t('bar.open'),
+          title: barTitle,
         },
         h(
           'span',
@@ -2221,8 +2596,8 @@ body:not([data-ds-dark-theme]) .hm-root { --hm-canvas: var(--dsw-static-neutral-
 .hm-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l1); white-space: nowrap; }
 .hm-chip-warn { color: var(--dsw-alias-state-warn-label); }
 .hm-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.hm-overall { display: flex; align-items: center; gap: 8px; margin-right: 4px; }
-.hm-overall-label { font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.hm-overall { display: flex; align-items: flex-start; gap: 8px; margin-right: 4px; }
+.hm-overall-label { font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }
 .hm-btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12.5px; cursor: pointer; }
 .hm-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
 .hm-btn:disabled { opacity: 0.5; cursor: default; }
@@ -2233,6 +2608,27 @@ body:not([data-ds-dark-theme]) .hm-root { --hm-canvas: var(--dsw-static-neutral-
 .hm-pill-warn { color: var(--dsw-alias-state-warn-primary); }
 .hm-pill-crit { color: var(--dsw-alias-state-error-primary); }
 .hm-pill-unknown { color: var(--dsw-alias-label-tertiary); }
+.hm-pill-button { font-family: inherit; cursor: pointer; }
+.hm-pill-button:hover { border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); }
+.hm-pill-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.hm-pill-caret { font-size: 9px; line-height: 1; opacity: 0.75; margin-left: -1px; }
+.hm-status { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
+.hm-status-head { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.hm-partial { padding: 0; border: 0; background: transparent; font: inherit; font-size: 11px; line-height: 1.35; color: var(--dsw-alias-label-tertiary); text-align: right; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.hm-partial:hover { color: var(--dsw-alias-label-secondary); }
+.hm-reason-line { display: block; max-width: 290px; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 11.5px; line-height: 1.4; text-align: right; cursor: pointer; color: var(--dsw-alias-label-secondary); }
+.hm-reason-line:hover .hm-reason-text { text-decoration: underline; text-underline-offset: 2px; }
+.hm-reason-line:focus-visible, .hm-partial:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 3px; }
+.hm-reason-text { overflow-wrap: anywhere; }
+.hm-reason-line-warn .hm-reason-text { color: var(--dsw-alias-state-warn-primary); }
+.hm-reason-line-crit .hm-reason-text { color: var(--dsw-alias-state-error-primary); }
+.hm-reason-more { margin-left: 2px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; }
+.hm-reason-panel { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; width: min(360px, calc(100vw - 40px)); max-height: 320px; overflow: auto; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); text-align: left; white-space: normal; cursor: default; }
+.hm-reason-title { margin-bottom: 7px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
+.hm-reason-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.hm-reason-item { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.45; color: var(--dsw-alias-label-primary); }
+.hm-reason-item .hm-dot { margin-top: 5px; }
+.hm-reason-item-text { min-width: 0; overflow-wrap: anywhere; }
 .hm-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; background: var(--dsw-alias-state-idle-primary); }
 .hm-dot-ok { background: var(--dsw-alias-state-success-primary); }
 .hm-dot-warn { background: var(--dsw-alias-state-warn-primary); }
@@ -2253,7 +2649,12 @@ body:not([data-ds-dark-theme]) .hm-root { --hm-canvas: var(--dsw-static-neutral-
 .hm-fill-unknown { background: var(--dsw-alias-state-idle-primary); }
 .hm-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); gap: 12px; }
 .hm-summary { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); min-width: 0; }
-.hm-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hm-summary-head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; }
+.hm-summary-head .hm-status { display: contents; }
+.hm-summary-head .hm-status-head { grid-column: 2; grid-row: 1; justify-self: end; }
+.hm-summary-head .hm-reason-line { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; max-width: 100%; }
+.hm-summary-head .hm-partial { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
+.hm-summary-head .hm-reason-panel { top: calc(100% + 6px); right: 0; }
 .hm-summary-title { font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
 .hm-summary-value { font-size: 25px; font-weight: 650; line-height: 1.1; letter-spacing: -0.02em; color: var(--dsw-alias-label-primary); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-summary-spark { height: 40px; }
@@ -2262,7 +2663,7 @@ body:not([data-ds-dark-theme]) .hm-root { --hm-canvas: var(--dsw-static-neutral-
 .hm-spark-empty { height: 40px; display: flex; align-items: center; font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .hm-card { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); min-width: 0; }
 body:not([data-ds-dark-theme]) .hm-summary, body:not([data-ds-dark-theme]) .hm-card { border-color: var(--dsw-alias-border-l2); box-shadow: var(--dsw-shadow-lv1), var(--dsw-shadow-lv1-blur); }
-.hm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hm-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .hm-card-head-left { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .hm-card-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--dsw-alias-label-primary); }
 .hm-card-meta { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
@@ -2300,7 +2701,7 @@ body:not([data-ds-dark-theme]) .hm-summary, body:not([data-ds-dark-theme]) .hm-c
 .hm-muted { font-size: 12px; color: var(--dsw-alias-label-tertiary); line-height: 1.5; }
 .hm-disk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .hm-disk { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); min-width: 0; }
-.hm-disk-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hm-disk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .hm-disk-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hm-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-badge { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--dsw-alias-border-l1); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2); white-space: nowrap; }
@@ -2320,7 +2721,7 @@ body:not([data-ds-dark-theme]) .hm-summary, body:not([data-ds-dark-theme]) .hm-c
 .hm-io-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l1); }
 .hm-iface-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .hm-iface { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); min-width: 0; }
-.hm-iface-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hm-iface-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .hm-iface-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .hm-gpu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
 .hm-gpu { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); min-width: 0; }
