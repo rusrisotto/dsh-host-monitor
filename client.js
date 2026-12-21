@@ -99,8 +99,45 @@ window.__ModuleLoader__.load({
         'net.errors': 'Ошибки / дропы',
         'net.noSpeed': 'скорость неизвестна',
         'net.noAddress': 'нет адреса',
+        'gpu.title': 'GPU',
+        'gpu.count': 'GPU: {n}',
+        'gpu.usage': 'Загрузка',
+        'gpu.memory': 'Видеопамять',
+        'gpu.memoryUsed': 'Использовано',
+        'gpu.memoryFree': 'Свободно',
+        'gpu.io': 'Ввод-вывод',
+        'gpu.pcie': 'PCIe',
+        'gpu.pcieRx': 'PCIe RX',
+        'gpu.pcieTx': 'PCIe TX',
+        'gpu.memUtil': 'Шина памяти',
+        'gpu.load': 'Нагрузка',
+        'gpu.processes': 'Процессы: {n}',
+        'gpu.noProcesses': 'Нет активных процессов',
+        'gpu.procMem': 'Память процесса',
+        'gpu.temp': 'Температура',
+        'gpu.memTemp': 'Температура памяти',
+        'gpu.power': 'Питание',
+        'gpu.fan': 'Вентилятор',
+        'gpu.pstate': 'P-state',
+        'gpu.clock': 'Частота',
+        'gpu.encoder': 'Кодер',
+        'gpu.decoder': 'Декодер',
+        'gpu.driver': 'Драйвер',
+        'gpu.pciBus': 'Шина',
+        'gpu.process': 'Процесс',
+        'gpu.checking': 'Проверка GPU…',
+        'gpu.disabled': 'Сбор данных о GPU отключён',
+        'gpu.notFound': 'GPU NVIDIA не обнаружены',
+        'gpu.error.unavailable': 'nvidia-smi недоступен',
+        'gpu.error.no-gpu': 'GPU NVIDIA не обнаружены',
+        'gpu.error.driver': 'Драйвер NVIDIA недоступен',
+        'gpu.error.permission': 'Нет доступа к nvidia-smi',
+        'gpu.error.timeout': 'nvidia-smi не ответил вовремя',
+        'gpu.error.failed': 'Ошибка nvidia-smi',
         'hist.title': 'Динамика',
         'hist.cpuMem': 'CPU и память',
+        'hist.gpu': 'GPU: загрузка и видеопамять',
+        'hist.gpuIo': 'GPU: PCIe',
         'hist.temp': 'Температура',
         'hist.net': 'Сеть',
         'hist.disk': 'Диски',
@@ -108,6 +145,11 @@ window.__ModuleLoader__.load({
         'chart.mem': 'Память',
         'chart.cpuTemp': 'CPU',
         'chart.diskTemp': 'Диски',
+        'chart.gpu': 'GPU',
+        'chart.gpuMem': 'Видеопамять',
+        'chart.gpuTemp': 'GPU',
+        'chart.gpuRx': 'RX',
+        'chart.gpuTx': 'TX',
         'chart.rx': 'RX',
         'chart.tx': 'TX',
         'chart.read': 'Чтение',
@@ -119,6 +161,7 @@ window.__ModuleLoader__.load({
         'bar.noData': 'нет данных',
         'bar.cpu': 'CPU',
         'bar.ram': 'RAM',
+        'bar.gpu': 'GPU',
         'bar.temp': 'Темп',
         'bar.load': 'Load',
         'bar.net': 'Сеть',
@@ -136,6 +179,7 @@ window.__ModuleLoader__.load({
         'unit.hour': 'ч',
         'unit.min': 'мин',
         'unit.c': '°C',
+        'unit.w': 'Вт',
       },
       en: {
         'menu.title': 'DSH-host monitor',
@@ -227,8 +271,45 @@ window.__ModuleLoader__.load({
         'net.errors': 'Errors / drops',
         'net.noSpeed': 'unknown speed',
         'net.noAddress': 'no address',
+        'gpu.title': 'GPU',
+        'gpu.count': 'GPUs: {n}',
+        'gpu.usage': 'Usage',
+        'gpu.memory': 'Video memory',
+        'gpu.memoryUsed': 'Used',
+        'gpu.memoryFree': 'Free',
+        'gpu.io': 'I/O',
+        'gpu.pcie': 'PCIe',
+        'gpu.pcieRx': 'PCIe RX',
+        'gpu.pcieTx': 'PCIe TX',
+        'gpu.memUtil': 'Memory bus',
+        'gpu.load': 'Load',
+        'gpu.processes': 'Processes: {n}',
+        'gpu.noProcesses': 'No active processes',
+        'gpu.procMem': 'Process memory',
+        'gpu.temp': 'Temperature',
+        'gpu.memTemp': 'Memory temperature',
+        'gpu.power': 'Power',
+        'gpu.fan': 'Fan',
+        'gpu.pstate': 'P-state',
+        'gpu.clock': 'Clock',
+        'gpu.encoder': 'Encoder',
+        'gpu.decoder': 'Decoder',
+        'gpu.driver': 'Driver',
+        'gpu.pciBus': 'Bus',
+        'gpu.process': 'Process',
+        'gpu.checking': 'Checking GPU…',
+        'gpu.disabled': 'GPU monitoring is disabled',
+        'gpu.notFound': 'No NVIDIA GPUs found',
+        'gpu.error.unavailable': 'nvidia-smi unavailable',
+        'gpu.error.no-gpu': 'No NVIDIA GPUs found',
+        'gpu.error.driver': 'NVIDIA driver unavailable',
+        'gpu.error.permission': 'nvidia-smi permission required',
+        'gpu.error.timeout': 'nvidia-smi timed out',
+        'gpu.error.failed': 'nvidia-smi failed',
         'hist.title': 'History',
         'hist.cpuMem': 'CPU & memory',
+        'hist.gpu': 'GPU: usage & video memory',
+        'hist.gpuIo': 'GPU: PCIe',
         'hist.temp': 'Temperature',
         'hist.net': 'Network',
         'hist.disk': 'Disks',
@@ -236,6 +317,11 @@ window.__ModuleLoader__.load({
         'chart.mem': 'Memory',
         'chart.cpuTemp': 'CPU',
         'chart.diskTemp': 'Disks',
+        'chart.gpu': 'GPU',
+        'chart.gpuMem': 'Video memory',
+        'chart.gpuTemp': 'GPU',
+        'chart.gpuRx': 'RX',
+        'chart.gpuTx': 'TX',
         'chart.rx': 'RX',
         'chart.tx': 'TX',
         'chart.read': 'Read',
@@ -247,6 +333,7 @@ window.__ModuleLoader__.load({
         'bar.noData': 'no data',
         'bar.cpu': 'CPU',
         'bar.ram': 'RAM',
+        'bar.gpu': 'GPU',
         'bar.temp': 'Temp',
         'bar.load': 'Load',
         'bar.net': 'Net',
@@ -264,6 +351,7 @@ window.__ModuleLoader__.load({
         'unit.hour': 'h',
         'unit.min': 'm',
         'unit.c': '°C',
+        'unit.w': 'W',
       },
     }
 
@@ -626,6 +714,16 @@ window.__ModuleLoader__.load({
         return text === key ? t('disks.temp.error.no-data') : text
       }
       return t('disks.temp.error.no-data')
+    }
+
+    function gpuErrorText(gpu, t) {
+      if (!gpu) return t('gpu.notFound')
+      if (gpu.error) {
+        const key = 'gpu.error.' + gpu.error
+        const text = t(key)
+        return text === key ? t('gpu.error.failed') : text
+      }
+      return t('gpu.notFound')
     }
 
     function maxOf(values) {
@@ -1330,8 +1428,278 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function GpuSection({ gpu, gpus, t, lang, thresholds }) {
+      if (!gpu || gpu.enabled === false) return null
+      const list = gpus || []
+      const metaParts = []
+      if (gpu.count) metaParts.push(t('gpu.count', { n: gpu.count }))
+      if (gpu.driverVersion) metaParts.push(t('gpu.driver') + ' ' + gpu.driverVersion)
+      const meta = metaParts.length
+        ? h('span', { className: 'hm-card-meta' }, metaParts.join(' · '))
+        : null
+      const renderGpu = (info) => {
+        const mem = info.memory || {}
+        const io = info.io || {}
+        const load = info.load || {}
+        const usage = info.usage || {}
+        const procs = load.processes || []
+        const usageStatus = info.usageStatus || info.status || 'unknown'
+        const memoryStatus = info.memoryStatus || 'unknown'
+        const tempStatus = info.tempStatus || 'unknown'
+        const draw = info.powerDrawW
+        const limit = info.powerLimitW
+        const powerText =
+          draw == null
+            ? '—'
+            : fmtNumber(lang, draw, 1) +
+              (limit != null ? ' / ' + fmtNumber(lang, limit, 0) : '') +
+              ' ' +
+              t('unit.w')
+        const clockText =
+          info.clockGraphicsMHz == null && info.clockMemoryMHz == null
+            ? '—'
+            : fmtFreq(lang, info.clockGraphicsMHz) + ' / ' + fmtFreq(lang, info.clockMemoryMHz)
+        const clockHint =
+          info.clockGraphicsMaxMHz != null || info.clockMemoryMaxMHz != null
+            ? 'max ' +
+              fmtFreq(lang, info.clockGraphicsMaxMHz) +
+              ' / ' +
+              fmtFreq(lang, info.clockMemoryMaxMHz)
+            : null
+        const gen =
+          io.pcieGenCurrent != null || io.pcieGenMax != null
+            ? 'Gen ' +
+              (io.pcieGenCurrent != null ? io.pcieGenCurrent : '—') +
+              (io.pcieGenMax != null && io.pcieGenMax !== io.pcieGenCurrent
+                ? ' (max ' + io.pcieGenMax + ')'
+                : '')
+            : null
+        const width =
+          io.pcieWidthCurrent != null || io.pcieWidthMax != null
+            ? 'x' +
+              (io.pcieWidthCurrent != null ? io.pcieWidthCurrent : '—') +
+              (io.pcieWidthMax != null && io.pcieWidthMax !== io.pcieWidthCurrent
+                ? ' (max x' + io.pcieWidthMax + ')'
+                : '')
+            : null
+        const pcieLink = [gen, width].filter(Boolean).join(' · ')
+        const modelLine = [
+          info.pciBusId ? t('gpu.pciBus') + ' ' + info.pciBusId : null,
+          mem.totalBytes != null ? fmtBytes(lang, mem.totalBytes) : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        const engineItems = [
+          { label: t('gpu.encoder'), value: usage.encoderPct },
+          { label: t('gpu.decoder'), value: usage.decoderPct },
+          { label: 'JPEG', value: usage.jpegPct },
+          { label: 'OFA', value: usage.ofaPct },
+        ].filter((item) => item.value != null)
+        return h(
+          'div',
+          { className: 'hm-gpu', key: info.index + '-' + (info.uuid || info.pciBusId || 'gpu') },
+          h(
+            'div',
+            { className: 'hm-disk-head' },
+            h(
+              'div',
+              { className: 'hm-disk-name' },
+              h(
+                'span',
+                { className: 'hm-gpu-name', title: info.name || '' },
+                info.name || 'GPU ' + (info.index + 1),
+              ),
+              h('span', { className: 'hm-badge' }, 'NVIDIA'),
+            ),
+            h(StatusPill, { status: info.status, t }),
+          ),
+          h(
+            'div',
+            { className: 'hm-disk-model', title: modelLine },
+            modelLine || t('noData'),
+          ),
+          h(
+            'div',
+            { className: 'hm-big-row' },
+            h(
+              'div',
+              { className: 'hm-big-block' },
+              h('div', { className: 'hm-big' }, fmtPct(lang, usage.gpuPct, 1)),
+              h('div', { className: 'hm-big-label' }, t('gpu.usage')),
+            ),
+            h(
+              'div',
+              { className: 'hm-big-meter' },
+              h(Meter, {
+                value: usage.gpuPct,
+                status: usageStatus,
+                label: t('gpu.usage'),
+                lang,
+                head: false,
+              }),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'hm-stats' },
+            h(Stat, {
+              label: t('gpu.temp'),
+              value: fmtTemp(lang, info.temperatureC),
+              hint:
+                info.memoryTemperatureC != null
+                  ? t('gpu.memTemp') + ': ' + fmtTemp(lang, info.memoryTemperatureC)
+                  : null,
+              tone: valueTone(tempStatus),
+            }),
+            h(Stat, {
+              label: t('gpu.power'),
+              value: powerText,
+              hint: info.pstate || null,
+            }),
+            h(Stat, { label: t('gpu.fan'), value: fmtPct(lang, info.fanPct, 0) }),
+            h(Stat, {
+              label: t('gpu.clock'),
+              value: clockText,
+              hint: clockHint,
+            }),
+          ),
+          h(
+            'div',
+            { className: 'hm-subsection' },
+            h('div', { className: 'hm-subtitle' }, t('gpu.memory')),
+            h(Meter, {
+              value: mem.usagePct,
+              status: memoryStatus,
+              label:
+                t('gpu.memory') +
+                ' · ' +
+                fmtBytes(lang, mem.usedBytes) +
+                ' / ' +
+                fmtBytes(lang, mem.totalBytes),
+              lang,
+            }),
+            h(
+              'div',
+              { className: 'hm-stats hm-stats-2' },
+              h(Stat, {
+                compact: true,
+                label: t('gpu.memoryUsed'),
+                value: fmtBytes(lang, mem.usedBytes),
+                hint: t('mem.of', { v: fmtBytes(lang, mem.totalBytes) }),
+              }),
+              h(Stat, {
+                compact: true,
+                label: t('gpu.memoryFree'),
+                value: fmtBytes(lang, mem.freeBytes),
+              }),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'hm-subsection' },
+            h('div', { className: 'hm-subtitle' }, t('gpu.io')),
+            h(
+              'div',
+              { className: 'hm-io-grid' },
+              h(Stat, {
+                compact: true,
+                label: t('gpu.pcieRx'),
+                value: fmtRate(lang, io.pcieRxBps),
+              }),
+              h(Stat, {
+                compact: true,
+                label: t('gpu.pcieTx'),
+                value: fmtRate(lang, io.pcieTxBps),
+              }),
+              h(Stat, {
+                compact: true,
+                label: t('gpu.memUtil'),
+                value: fmtPct(lang, io.memoryUtilPct, 1),
+              }),
+              h(Stat, {
+                compact: true,
+                label: t('gpu.pcie'),
+                value: pcieLink || '—',
+              }),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'hm-subsection' },
+            h(
+              'div',
+              { className: 'hm-gpu-load-head' },
+              h('div', { className: 'hm-subtitle' }, t('gpu.load')),
+              h('span', { className: 'hm-card-meta' }, t('gpu.processes', { n: procs.length })),
+            ),
+            engineItems.length
+              ? h(
+                  'div',
+                  { className: 'hm-breakdown' },
+                  engineItems.map((item) =>
+                    h(
+                      'span',
+                      { className: 'hm-chip', key: item.label },
+                      item.label + ' ' + fmtPct(lang, item.value, 0),
+                    ),
+                  ),
+                )
+              : null,
+            procs.length
+              ? h(
+                  'div',
+                  { className: 'hm-gpu-procs' },
+                  procs.map((proc, index) =>
+                    h(
+                      'div',
+                      {
+                        className: 'hm-gpu-proc',
+                        key: (proc.pid != null ? proc.pid : '?') + '-' + index,
+                      },
+                      h(
+                        'span',
+                        { className: 'hm-gpu-proc-pid' },
+                        proc.pid != null ? String(proc.pid) : '—',
+                      ),
+                      h(
+                        'span',
+                        { className: 'hm-gpu-proc-name', title: proc.name || '' },
+                        proc.name || t('noData'),
+                      ),
+                      proc.type
+                        ? h('span', { className: 'hm-tag' }, proc.type)
+                        : h('span', { className: 'hm-gpu-proc-type' }, ''),
+                      h(
+                        'span',
+                        { className: 'hm-gpu-proc-mem' },
+                        fmtBytes(lang, proc.memoryBytes),
+                      ),
+                    ),
+                  ),
+                )
+              : h('div', { className: 'hm-muted' }, t('gpu.noProcesses')),
+          ),
+        )
+      }
+      return h(
+        SectionCard,
+        { title: t('gpu.title'), status: gpu.status, t, meta },
+        gpu.error && list.length
+          ? h('div', { className: 'hm-temp-note hm-value-warn' }, gpuErrorText(gpu, t))
+          : null,
+        list.length === 0
+          ? h(
+              'div',
+              { className: 'hm-muted' },
+              gpu.pending ? t('gpu.checking') : gpuErrorText(gpu, t),
+            )
+          : h('div', { className: 'hm-gpu-grid' }, list.map(renderGpu)),
+      )
+    }
+
     function HistorySection({ history, snap, t, lang }) {
       const points = history || []
+      const gpuAvailable = !!(snap.gpu && snap.gpu.enabled !== false && snap.gpu.available === true)
       const first = points.length ? points[0].t : null
       const lastT = points.length ? points[points.length - 1].t : null
       const axisLeft = first ? fmtClock(first) : ''
@@ -1366,6 +1734,22 @@ window.__ModuleLoader__.load({
               { label: t('chart.mem'), tone: 'success', values: frame('mem', points) },
             ],
           }),
+          gpuAvailable
+            ? h(LineChart, {
+                title: t('hist.gpu'),
+                t,
+                lang,
+                max: 100,
+                unit: '%',
+                format: pctFmt,
+                axisLeft,
+                axisRight,
+                series: [
+                  { label: t('chart.gpu'), tone: 'brand', values: frame('gpu', points) },
+                  { label: t('chart.gpuMem'), tone: 'success', values: frame('gpuMem', points) },
+                ],
+              })
+            : null,
           h(LineChart, {
             title: t('hist.temp'),
             t,
@@ -1378,8 +1762,26 @@ window.__ModuleLoader__.load({
             series: [
               { label: t('chart.cpuTemp'), tone: 'warn', values: frame('temp', points) },
               { label: t('chart.diskTemp'), tone: 'brand', values: frame('diskTemp', points) },
+              ...(gpuAvailable
+                ? [{ label: t('chart.gpuTemp'), tone: 'success', values: frame('gpuTemp', points) }]
+                : []),
             ],
           }),
+          gpuAvailable
+            ? h(LineChart, {
+                title: t('hist.gpuIo'),
+                t,
+                lang,
+                unit: t('chart.unitRate'),
+                format: rateFmt,
+                axisLeft,
+                axisRight,
+                series: [
+                  { label: t('chart.gpuRx'), tone: 'brand', values: frame('gpuRx', points).map(toMiB) },
+                  { label: t('chart.gpuTx'), tone: 'success', values: frame('gpuTx', points).map(toMiB) },
+                ],
+              })
+            : null,
           h(LineChart, {
             title: t('hist.net'),
             t,
@@ -1413,6 +1815,9 @@ window.__ModuleLoader__.load({
     function SummaryGrid({ snap, history, t, lang }) {
       const cpu = snap.cpu
       const memory = snap.memory
+      const gpu = snap.gpu || { enabled: false }
+      const gpuAvailable = gpu.available === true
+      const showGpu = gpu.enabled !== false
       const disks = snap.disks || []
       const network = snap.network || { interfaces: [], totals: {} }
       const points = history || []
@@ -1461,6 +1866,35 @@ window.__ModuleLoader__.load({
           },
           h(Sparkline, { values: points.map((p) => p.mem), tone: 'success', max: 100, min: 0, t }),
         ),
+        showGpu
+          ? h(
+              SummaryCard,
+              {
+                title: t('gpu.title'),
+                value: gpuAvailable ? fmtPct(lang, gpu.usagePct, 1) : '—',
+                status: gpuAvailable ? gpu.status : 'unknown',
+                t,
+                sub: gpuAvailable
+                  ? t('gpu.memory') +
+                    ': ' +
+                    fmtBytes(lang, gpu.memory ? gpu.memory.usedBytes : null) +
+                    ' / ' +
+                    fmtBytes(lang, gpu.memory ? gpu.memory.totalBytes : null) +
+                    ' · ' +
+                    fmtTemp(lang, gpu.temperatureC)
+                  : gpu.pending
+                    ? t('gpu.checking')
+                    : gpuErrorText(gpu, t),
+              },
+              h(Sparkline, {
+                values: points.map((p) => p.gpu),
+                tone: 'brand',
+                max: 100,
+                min: 0,
+                t,
+              }),
+            )
+          : null,
         h(
           SummaryCard,
           {
@@ -1619,6 +2053,14 @@ window.__ModuleLoader__.load({
             lang,
             thresholds: snap.thresholds,
           }),
+          h(GpuSection, {
+            key: 'gpu',
+            gpu: snap.gpu,
+            gpus: snap.gpus || [],
+            t,
+            lang,
+            thresholds: snap.thresholds,
+          }),
           h(NetworkSection, {
             key: 'network',
             network: snap.network || { interfaces: [] },
@@ -1654,6 +2096,7 @@ window.__ModuleLoader__.load({
       if (ready) {
         const cpu = snap.cpu
         const memory = snap.memory
+        const gpu = snap.gpu
         const disks = snap.disks || []
         const net = snap.network || {}
         const netRx = net.totals ? net.totals.rxBps : null
@@ -1663,6 +2106,15 @@ window.__ModuleLoader__.load({
           (sum, d) => sum + ((d.io && d.io.readBps) || 0) + ((d.io && d.io.writeBps) || 0),
           0,
         )
+        const gpuItem =
+          gpu && gpu.enabled !== false && gpu.available
+            ? h(
+                'span',
+                { className: 'hm-bar-item', key: 'gpu' },
+                h('span', { className: 'hm-bar-k' }, t('bar.gpu')),
+                h('span', { className: 'hm-bar-v' }, fmtPct(lang, gpu.usagePct, 0)),
+              )
+            : null
         items = [
           h(
             'span',
@@ -1676,6 +2128,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'hm-bar-k' }, t('bar.ram')),
             h('span', { className: 'hm-bar-v' }, fmtPct(lang, memory.usagePct, 0)),
           ),
+          gpuItem,
           h(
             'span',
             { className: 'hm-bar-item hm-bar-opt1', key: 'temp' },
@@ -1797,7 +2250,7 @@ window.__ModuleLoader__.load({
 .hm-fill-ok { background: var(--dsw-alias-brand-primary); }
 .hm-fill-crit { background: var(--dsw-alias-state-error-primary); }
 .hm-fill-unknown { background: var(--dsw-alias-state-idle-primary); }
-.hm-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.hm-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
 .hm-summary { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); min-width: 0; }
 .hm-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hm-summary-title { font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--dsw-alias-label-secondary); }
@@ -1867,6 +2320,16 @@ window.__ModuleLoader__.load({
 .hm-iface { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); min-width: 0; }
 .hm-iface-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hm-iface-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hm-gpu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.hm-gpu { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-base); min-width: 0; }
+.hm-gpu-name { font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-gpu .hm-io-grid { border-top: 0; padding-top: 0; }
+.hm-gpu-load-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.hm-gpu-procs { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+.hm-gpu-proc { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 11.5px; }
+.hm-gpu-proc-pid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm-gpu-proc-name { color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.hm-gpu-proc-mem { color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hm-iface-addr { font-size: 11.5px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; line-height: 1.5; }
 .hm-iface-meta { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); }
 .hm-net-rates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 8px; border-top: 1px solid var(--dsw-alias-border-l1); }
@@ -1912,11 +2375,10 @@ window.__ModuleLoader__.load({
 .hm-bar-spacer { flex: 1; }
 .hm-bar-open { color: var(--dsw-alias-label-tertiary); font-size: 13px; }
 @media (max-width: 1100px) { .hm-bar-item.hm-bar-opt2 { display: none; } }
-@media (max-width: 980px) { .hm-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .hm-grid-2 { grid-template-columns: 1fr; } .hm-chart-grid { grid-template-columns: 1fr; } }
 @media (max-width: 860px) { .hm-bar-item.hm-bar-opt1 { display: none; } .hm-bar { gap: 10px; padding: 0 10px; } .hm-bar-open { display: none; } }
 @media (max-width: 720px) { .hm-page { padding: 16px 14px 24px; gap: 12px; } .hm-big { font-size: 26px; } .hm-summary-value { font-size: 22px; } .hm-card { padding: 14px; } .hm-head-actions { width: 100%; } }
-@media (max-width: 560px) { .hm-summary-grid { grid-template-columns: 1fr; } .hm-disk-grid { grid-template-columns: 1fr; } .hm-iface-grid { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .hm-summary-grid { grid-template-columns: 1fr; } .hm-disk-grid { grid-template-columns: 1fr; } .hm-iface-grid { grid-template-columns: 1fr; } .hm-gpu-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .hm-bar-host { max-width: 90px; } .hm-bar { font-size: 11px; gap: 8px; } }
 `
 

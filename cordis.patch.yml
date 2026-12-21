@@ -8,3 +8,6 @@
         smartctlViaSudo: false
         smartctlIntervalMs: 30000
         compactBar: true
+        gpuEnabled: true
+        gpuCommand: nvidia-smi
+        gpuIntervalMs: 2000

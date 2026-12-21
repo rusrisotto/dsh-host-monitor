@@ -19,6 +19,9 @@ const DEFAULT_THRESHOLDS = Object.freeze({
   memoryUsage: [80, 90],
   swapUsage: [80, 95],
   cpuTemp: [80, 90],
+  gpuUsage: [85, 95],
+  gpuMemoryUsage: [85, 95],
+  gpuTemp: [80, 90],
   diskUsage: [80, 90],
   diskTemp: [55, 70],
   diskAwaitMs: [50, 200],
@@ -132,6 +135,12 @@ function normalizeConfig(raw) {
     smartctlIntervalMs: clamp(Math.round(num(c.smartctlIntervalMs) ?? 30000), 5000, 3600000),
     smartctlDeviceType:
       typeof c.smartctlDeviceType === 'string' ? c.smartctlDeviceType.trim() : '',
+    gpuEnabled: c.gpuEnabled !== false,
+    gpuCommand:
+      typeof c.gpuCommand === 'string' && c.gpuCommand.trim()
+        ? c.gpuCommand.trim()
+        : 'nvidia-smi',
+    gpuIntervalMs: clamp(Math.round(num(c.gpuIntervalMs) ?? 2000), 1000, 60000),
     compactBar: c.compactBar !== false,
     includeVirtualInterfaces: c.includeVirtualInterfaces === true,
     thresholds,
@@ -642,6 +651,273 @@ function smartMessages(json) {
     .join('; ')
 }
 
+function classifyNvidiaError(text) {
+  const lower = String(text || '').toLowerCase()
+  if (/no devices were found|no nvidia gpus?|no gpu found|found no nvidia/.test(lower)) {
+    return 'no-gpu'
+  }
+  if (/permission denied|operation not permitted|insufficient permissions/.test(lower)) {
+    return 'permission'
+  }
+  if (
+    /couldn'?t communicate with the nvidia driver|could not communicate with the nvidia driver|cannot open \/dev\/nvidia|driver not loaded|nvidia driver.*not/.test(
+      lower,
+    )
+  ) {
+    return 'driver'
+  }
+  return 'failed'
+}
+
+function nvsmiNumber(value) {
+  if (value == null) return null
+  const match = /-?\d+(?:\.\d+)?/.exec(String(value).replace(/,/g, ''))
+  if (!match) return null
+  const n = Number(match[0])
+  return Number.isFinite(n) ? n : null
+}
+
+const NVIDIA_BYTE_FACTORS = {
+  B: 1,
+  KB: 1024,
+  KIB: 1024,
+  MB: 1024 ** 2,
+  MIB: 1024 ** 2,
+  GB: 1024 ** 3,
+  GIB: 1024 ** 3,
+  TB: 1024 ** 4,
+  TIB: 1024 ** 4,
+}
+
+function nvsmiBytes(value) {
+  if (value == null) return null
+  const text = String(value).trim()
+  if (!text || /^n\/a$/i.test(text)) return null
+  const match = /^([\d.]+)\s*([kmgt]?i?b)(?:\/s)?$/i.exec(text)
+  if (!match) return null
+  const n = Number(match[1])
+  const factor = NVIDIA_BYTE_FACTORS[match[2].toUpperCase()]
+  if (!Number.isFinite(n) || !factor) return null
+  return Math.round(n * factor)
+}
+
+function nvsmiTree(lines) {
+  const root = {}
+  const stack = [{ indent: -1, node: root }]
+  for (const raw of lines) {
+    if (!raw.trim()) continue
+    const indent = raw.length - raw.trimStart().length
+    const content = raw.trim()
+    while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop()
+    const parent = stack[stack.length - 1].node
+    const colon = content.indexOf(':')
+    if (colon > 0) {
+      const key = content.slice(0, colon).trim()
+      const value = content.slice(colon + 1).trim()
+      if (!key) continue
+      if (value === '') {
+        let child = parent[key]
+        if (!child || typeof child !== 'object') {
+          child = {}
+          parent[key] = child
+        }
+        stack.push({ indent, node: child })
+      } else {
+        parent[key] = value
+      }
+    } else {
+      const key = content
+      if (!key) continue
+      let child = parent[key]
+      if (!child || typeof child !== 'object') {
+        child = {}
+        parent[key] = child
+      }
+      stack.push({ indent, node: child })
+    }
+  }
+  return root
+}
+
+function nvsmiProcesses(block) {
+  const out = []
+  const markerRe = /^ {4}Processes\s*:\s*(.+?)\s*$/gm
+  const markers = []
+  let match
+  while ((match = markerRe.exec(block))) {
+    markers.push({ value: match[1].trim(), index: match.index })
+  }
+  for (let i = 0; i < markers.length; i += 1) {
+    const marker = markers[i]
+    if (/^none$/i.test(marker.value)) continue
+    const segment = block.slice(marker.index, i + 1 < markers.length ? markers[i + 1].index : block.length)
+    let pid = /^\d+$/.test(marker.value) ? Number(marker.value) : null
+    let type = null
+    let name = null
+    let memoryBytes = null
+    for (const rawLine of segment.split('\n')) {
+      const line = rawLine.trim()
+      const field = /^([^:]+?)\s*:\s*(.*)$/.exec(line)
+      if (!field) continue
+      const key = field[1].trim().toLowerCase()
+      const value = field[2].trim()
+      if (key === 'process id') pid = Number(value)
+      else if (key === 'type') type = value || null
+      else if (key === 'process name') name = value || null
+      else if (key === 'gpu memory usage') memoryBytes = nvsmiBytes(value)
+    }
+    if (pid == null || !Number.isFinite(pid)) continue
+    out.push({ pid, type, name, memoryBytes })
+  }
+  return out
+}
+
+function parseNvidiaSmi(text) {
+  const source = String(text || '')
+  const driverMatch =
+    /^Driver Version\s*:\s*(\S+)/m.exec(source) || /^KMD Version\s*:\s*(\S+)/m.exec(source)
+  const driverVersion = driverMatch ? driverMatch[1] : null
+  const headerRe = /^GPU\s+([0-9A-Fa-f:.]+)\s*$/gm
+  const headers = []
+  let match
+  while ((match = headerRe.exec(source))) {
+    headers.push({ busId: match[1], index: match.index, end: match.index + match[0].length })
+  }
+  const gpus = []
+  for (let i = 0; i < headers.length; i += 1) {
+    const header = headers[i]
+    const block = source.slice(header.end, i + 1 < headers.length ? headers[i + 1].index : source.length)
+    const processes = nvsmiProcesses(block)
+    const filtered = []
+    let skipIndent = null
+    for (const rawLine of block.split('\n')) {
+      const indent = rawLine.length - rawLine.trimStart().length
+      const content = rawLine.trim()
+      if (skipIndent != null) {
+        if (indent > skipIndent) continue
+        skipIndent = null
+      }
+      if (indent === 4 && /^Processes\s*:/.test(content)) {
+        skipIndent = 4
+        continue
+      }
+      filtered.push(rawLine)
+    }
+    const node = nvsmiTree(filtered)
+    const pci = node.PCI && typeof node.PCI === 'object' ? node.PCI : {}
+    const linkInfo =
+      pci['GPU Link Info'] && typeof pci['GPU Link Info'] === 'object' ? pci['GPU Link Info'] : {}
+    const gen =
+      linkInfo['PCIe Generation'] && typeof linkInfo['PCIe Generation'] === 'object'
+        ? linkInfo['PCIe Generation']
+        : {}
+    const width =
+      linkInfo['Link Width'] && typeof linkInfo['Link Width'] === 'object'
+        ? linkInfo['Link Width']
+        : {}
+    const utilization =
+      node.Utilization && typeof node.Utilization === 'object' ? node.Utilization : {}
+    const fb = node['FB Memory Usage'] && typeof node['FB Memory Usage'] === 'object' ? node['FB Memory Usage'] : {}
+    const temp = node.Temperature && typeof node.Temperature === 'object' ? node.Temperature : {}
+    const power =
+      node['GPU Power Readings'] && typeof node['GPU Power Readings'] === 'object'
+        ? node['GPU Power Readings']
+        : {}
+    const ceiling =
+      power['GPU Ceiling Power Limit'] && typeof power['GPU Ceiling Power Limit'] === 'object'
+        ? power['GPU Ceiling Power Limit']
+        : {}
+    const clocks = node.Clocks && typeof node.Clocks === 'object' ? node.Clocks : {}
+    const maxClocks =
+      node['Max Clocks'] && typeof node['Max Clocks'] === 'object' ? node['Max Clocks'] : {}
+    const totalBytes = nvsmiBytes(fb.Total)
+    const usedBytes = nvsmiBytes(fb.Used)
+    const freeBytes = nvsmiBytes(fb.Free)
+    const processMemoryBytes = processes.reduce((sum, p) => sum + (p.memoryBytes || 0), 0)
+    gpus.push({
+      index: i,
+      name: typeof node['Product Name'] === 'string' ? node['Product Name'].trim() : null,
+      vendor: 'nvidia',
+      source: 'nvidia-smi',
+      pciBusId: typeof pci['Bus Id'] === 'string' && pci['Bus Id'].trim() ? pci['Bus Id'].trim() : header.busId,
+      uuid: typeof node['GPU UUID'] === 'string' ? node['GPU UUID'].trim() : null,
+      driverVersion,
+      usage: {
+        gpuPct: nvsmiNumber(utilization.GPU),
+        memoryPct: nvsmiNumber(utilization.Memory),
+        encoderPct: nvsmiNumber(utilization.Encoder),
+        decoderPct: nvsmiNumber(utilization.Decoder),
+        jpegPct: nvsmiNumber(utilization.JPEG),
+        ofaPct: nvsmiNumber(utilization.OFA),
+      },
+      memory: {
+        totalBytes,
+        usedBytes,
+        freeBytes,
+        usagePct:
+          totalBytes != null && totalBytes > 0 && usedBytes != null
+            ? round(clamp((usedBytes / totalBytes) * 100, 0, 100), 1)
+            : null,
+      },
+      io: {
+        memoryUtilPct: nvsmiNumber(utilization.Memory),
+        pcieRxBps: nvsmiBytes(pci['Rx Throughput']),
+        pcieTxBps: nvsmiBytes(pci['Tx Throughput']),
+        pcieGenCurrent: nvsmiNumber(gen.Current),
+        pcieGenMax: nvsmiNumber(gen.Max),
+        pcieWidthCurrent: nvsmiNumber(width.Current),
+        pcieWidthMax: nvsmiNumber(width.Max),
+      },
+      load: {
+        processCount: processes.length,
+        processMemoryBytes: processes.length ? processMemoryBytes : 0,
+        processes,
+      },
+      temperatureC: nvsmiNumber(temp['GPU Current Temp']),
+      memoryTemperatureC: nvsmiNumber(temp['Memory Current Temp']),
+      powerDrawW:
+        nvsmiNumber(power['Instantaneous Power Draw']) ?? nvsmiNumber(power['Average Power Draw']),
+      powerLimitW: nvsmiNumber(ceiling['Current Power Limit']),
+      fanPct: nvsmiNumber(node['Fan Speed']),
+      pstate: typeof node['Performance State'] === 'string' ? node['Performance State'].trim() : null,
+      computeMode: typeof node['Compute Mode'] === 'string' ? node['Compute Mode'].trim() : null,
+      recoveryAction:
+        typeof node['GPU Recovery Action'] === 'string' ? node['GPU Recovery Action'].trim() : null,
+      clockGraphicsMHz: nvsmiNumber(clocks.Graphics),
+      clockGraphicsMaxMHz: nvsmiNumber(maxClocks.Graphics),
+      clockMemoryMHz: nvsmiNumber(clocks.Memory),
+      clockMemoryMaxMHz: nvsmiNumber(maxClocks.Memory),
+    })
+  }
+  return { driverVersion, gpus }
+}
+
+function runNvidiaSmi(cfg) {
+  return new Promise((resolve) => {
+    execFile(
+      cfg.gpuCommand,
+      ['-q'],
+      { timeout: 5000, maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+      (error, stdout, stderr) => {
+        if (error) {
+          const code = typeof error.code === 'string' ? error.code : null
+          if (code === 'ENOENT') return resolve({ error: 'unavailable' })
+          if (code === 'EACCES' || code === 'EPERM') return resolve({ error: 'permission' })
+          if (error.killed || code === 'ETIMEDOUT') return resolve({ error: 'timeout' })
+          return resolve({ error: classifyNvidiaError(`${stderr || ''} ${stdout || ''} ${error.message || ''}`) })
+        }
+        const out = String(stdout || '')
+        const parsed = parseNvidiaSmi(out)
+        if (!parsed.gpus.length) {
+          const classified = classifyNvidiaError(`${stderr || ''} ${out}`)
+          return resolve({ error: classified === 'failed' ? 'no-gpu' : classified })
+        }
+        resolve({ gpus: parsed.gpus, driverVersion: parsed.driverVersion })
+      },
+    )
+  })
+}
+
 function runSmartctl(cfg, disk) {
   return new Promise((resolve) => {
     const args = ['-n', 'standby', '-j', '-A']
@@ -704,6 +980,11 @@ class HostMonitor {
     this.smartCache = new Map()
     this.smartPending = false
     this.smartLastAttempt = 0
+    this.gpuData = null
+    this.gpuError = null
+    this.gpuPending = false
+    this.gpuLastAttempt = 0
+    this.gpuRetryAt = 0
     this.timer = null
     this.firstTimer = null
     this.running = false
@@ -720,6 +1001,8 @@ class HostMonitor {
       historyPoints: this.cfg.historyPoints,
       historyWindowSec: this.historyWindowSec(),
       diskTemperature: this.cfg.diskTemperature,
+      gpuEnabled: this.cfg.gpuEnabled,
+      gpuIntervalMs: this.cfg.gpuIntervalMs,
     }
   }
 
@@ -736,6 +1019,7 @@ class HostMonitor {
       cores: os.cpus()?.length || 0,
     }
     this.prime()
+    this.maybeRefreshGpu(Date.now())
     this.firstTimer = setTimeout(() => this.tick(), 300)
     if (typeof this.firstTimer.unref === 'function') this.firstTimer.unref()
     this.timer = setInterval(() => this.tick(), this.cfg.intervalMs)
@@ -794,6 +1078,7 @@ class HostMonitor {
       }
       const elapsedMs = Math.min(60000, Math.max(1, now - prev.time))
       this.maybeRefreshSmart(raw, now)
+      this.maybeRefreshGpu(now)
       const snapshot = this.buildSnapshot(raw, prev, elapsedMs, now)
       this.snapshot = snapshot
       this.prev = raw
@@ -872,6 +1157,41 @@ class HostMonitor {
       .catch(() => {})
       .finally(() => {
         this.smartPending = false
+      })
+  }
+
+  maybeRefreshGpu(now) {
+    if (!this.cfg.gpuEnabled || this.gpuPending) return
+    if (now < this.gpuRetryAt) return
+    if (this.gpuLastAttempt > 0 && now - this.gpuLastAttempt < this.cfg.gpuIntervalMs) return
+    this.gpuLastAttempt = now
+    this.gpuPending = true
+    runNvidiaSmi(this.cfg)
+      .then((result) => {
+        const at = Date.now()
+        if (result.gpus && result.gpus.length) {
+          this.gpuData = {
+            at,
+            gpus: result.gpus,
+            driverVersion: result.driverVersion || null,
+          }
+          this.gpuError = null
+          this.gpuRetryAt = 0
+        } else {
+          const error = result.error || 'failed'
+          this.gpuError = error
+          const slowRetry = ['unavailable', 'no-gpu', 'driver', 'permission'].includes(error)
+          this.gpuRetryAt =
+            at + (slowRetry ? 60000 : Math.max(10000, Math.round(this.cfg.gpuIntervalMs * 3)))
+        }
+      })
+      .catch(() => {
+        const at = Date.now()
+        this.gpuError = 'failed'
+        this.gpuRetryAt = at + Math.max(10000, Math.round(this.cfg.gpuIntervalMs * 3))
+      })
+      .finally(() => {
+        this.gpuPending = false
       })
   }
 
@@ -1204,6 +1524,104 @@ class HostMonitor {
         : 'unknown',
     }
 
+    // GPUs reported by nvidia-smi (asynchronously sampled and cached)
+    let gpus = []
+    if (this.cfg.gpuEnabled && this.gpuData && Array.isArray(this.gpuData.gpus)) {
+      gpus = this.gpuData.gpus.map((gpuInfo) => {
+        const usageStatus = statusFrom(gpuInfo.usage?.gpuPct, th.gpuUsage)
+        const memoryStatus = statusFrom(gpuInfo.memory?.usagePct, th.gpuMemoryUsage)
+        const tempStatus = statusFrom(gpuInfo.temperatureC, th.gpuTemp)
+        const recoveryAction = gpuInfo.recoveryAction
+        const recoveryStatus =
+          recoveryAction &&
+          !/^(none|n\/a|no action required|no action needed)$/i.test(recoveryAction)
+            ? 'warn'
+            : null
+        return {
+          ...gpuInfo,
+          usageStatus,
+          memoryStatus,
+          tempStatus,
+          status: combineStatus([usageStatus, memoryStatus, tempStatus, recoveryStatus]),
+          updatedAt: this.gpuData.at,
+        }
+      })
+    }
+    const gpuProcesses = []
+    for (const gpuInfo of gpus) {
+      for (const proc of gpuInfo.load?.processes || []) {
+        gpuProcesses.push({ ...proc, gpuIndex: gpuInfo.index })
+      }
+    }
+    const gpuMemoryTotals = gpus.map((g) => g.memory?.totalBytes).filter((v) => v != null)
+    const gpuMemoryUsed = gpus.map((g) => g.memory?.usedBytes).filter((v) => v != null)
+    const gpuMemoryFree = gpus.map((g) => g.memory?.freeBytes).filter((v) => v != null)
+    const gpuMemTotalBytes =
+      gpus.length > 0 && gpuMemoryTotals.length === gpus.length
+        ? gpuMemoryTotals.reduce((a, b) => a + b, 0)
+        : null
+    const gpuMemUsedBytes =
+      gpus.length > 0 && gpuMemoryUsed.length === gpus.length
+        ? gpuMemoryUsed.reduce((a, b) => a + b, 0)
+        : null
+    const gpuMemFreeBytes =
+      gpus.length > 0 && gpuMemoryFree.length === gpus.length
+        ? gpuMemoryFree.reduce((a, b) => a + b, 0)
+        : null
+    const gpuMemUsagePct =
+      gpuMemTotalBytes != null && gpuMemTotalBytes > 0 && gpuMemUsedBytes != null
+        ? round(clamp((gpuMemUsedBytes / gpuMemTotalBytes) * 100, 0, 100), 1)
+        : null
+    const maxOf = (items, getter) => {
+      const values = items.map(getter).filter((v) => v != null && Number.isFinite(v))
+      return values.length ? Math.max(...values) : null
+    }
+    const sumKnown = (items, getter) => {
+      const values = items.map(getter).filter((v) => v != null && Number.isFinite(v))
+      return values.length ? values.reduce((a, b) => a + b, 0) : null
+    }
+    const gpu = {
+      enabled: this.cfg.gpuEnabled,
+      available: gpus.length > 0,
+      count: gpus.length,
+      vendor: gpus.length ? 'nvidia' : null,
+      updatedAt: this.gpuData?.at ?? null,
+      error: this.gpuError || null,
+      pending: Boolean(this.gpuPending && !gpus.length),
+      driverVersion: this.gpuData?.driverVersion || null,
+      name: gpus.length === 1 ? gpus[0].name : gpus.length > 1 ? `${gpus.length} × ${gpus[0].name}` : null,
+      usagePct: maxOf(gpus, (g) => g.usage?.gpuPct),
+      memory: {
+        totalBytes: gpuMemTotalBytes,
+        usedBytes: gpuMemUsedBytes,
+        freeBytes: gpuMemFreeBytes,
+        usagePct: gpuMemUsagePct,
+      },
+      io: {
+        memoryUtilPct: maxOf(gpus, (g) => g.io?.memoryUtilPct),
+        pcieRxBps: sumKnown(gpus, (g) => g.io?.pcieRxBps),
+        pcieTxBps: sumKnown(gpus, (g) => g.io?.pcieTxBps),
+      },
+      load: {
+        processCount: gpuProcesses.length,
+        processMemoryBytes: gpuProcesses.length
+          ? gpuProcesses.reduce((sum, p) => sum + (p.memoryBytes || 0), 0)
+          : 0,
+        processes: gpuProcesses,
+        encoderPct: maxOf(gpus, (g) => g.usage?.encoderPct),
+        decoderPct: maxOf(gpus, (g) => g.usage?.decoderPct),
+        jpegPct: maxOf(gpus, (g) => g.usage?.jpegPct),
+        ofaPct: maxOf(gpus, (g) => g.usage?.ofaPct),
+      },
+      temperatureC: maxOf(gpus, (g) => g.temperatureC),
+      memoryTemperatureC: maxOf(gpus, (g) => g.memoryTemperatureC),
+      powerDrawW: sumKnown(gpus, (g) => g.powerDrawW),
+      powerLimitW: sumKnown(gpus, (g) => g.powerLimitW),
+      fanPct: maxOf(gpus, (g) => g.fanPct),
+      pstate: gpus.length ? gpus[0].pstate : null,
+      status: gpus.length ? combineStatus(gpus.map((g) => g.status)) : 'unknown',
+    }
+
     // History point
     const diskReadBps = disks.reduce((sum, d) => sum + (d.io?.readBps || 0), 0)
     const diskWriteBps = disks.reduce((sum, d) => sum + (d.io?.writeBps || 0), 0)
@@ -1225,6 +1643,11 @@ class HostMonitor {
       diskRead: diskReadBps,
       diskWrite: diskWriteBps,
       diskUtil: diskUtilMaxValues.length ? Math.max(...diskUtilMaxValues) : null,
+      gpu: gpu.usagePct,
+      gpuMem: gpu.memory.usagePct,
+      gpuTemp: gpu.temperatureC,
+      gpuRx: gpu.io.pcieRxBps,
+      gpuTx: gpu.io.pcieTxBps,
     }
     this.history.push(point)
     while (this.history.length > this.cfg.historyPoints) this.history.shift()
@@ -1234,6 +1657,7 @@ class HostMonitor {
       memory.status,
       ...disks.map((d) => d.status),
       network.status,
+      ...gpus.map((g) => g.status),
     ])
 
     return {
@@ -1251,6 +1675,8 @@ class HostMonitor {
       memory,
       disks,
       network,
+      gpus,
+      gpu,
       otherTemps,
       overallStatus,
       thresholds: th,
@@ -1346,4 +1772,4 @@ export function apply(ctx, config) {
   })
 }
 
-export const internals = { normalizeConfig, HostMonitor }
+export const internals = { normalizeConfig, HostMonitor, parseNvidiaSmi }
